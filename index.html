@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanceCore v81.0 | Responsive Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        .glass { background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.05); }
+        .tab-active { border-bottom: 4px solid #3b82f6; color: white; font-weight: 900; }
+        select { background: #1e293b; color: #60a5fa; border: 1px solid #334155; padding: 8px; border-radius: 8px; font-size: 12px; width: 100%; }
+        .row-selectable:hover { background: rgba(59, 130, 246, 0.2); cursor: pointer; }
+        /* Custom scrollbar for mobile tables */
+        .table-container::-webkit-scrollbar { height: 4px; }
+        .table-container::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#020617] text-slate-300 min-h-screen p-2 md:p-8 font-sans">
+
+    <div id="drillModal" class="fixed inset-0 bg-black/95 backdrop-blur-xl z-[500] hidden flex items-center justify-center p-2 md:p-4">
+        <div class="bg-[#0f172a] border border-slate-800 w-full max-w-6xl h-[90vh] md:h-auto max-h-[90vh] rounded-[2rem] md:rounded-[3rem] shadow-2xl flex flex-col overflow-hidden">
+            <div class="p-4 md:p-8 border-b border-slate-800 flex justify-between items-center bg-slate-900/50">
+                <div class="pr-4">
+                    <h2 id="modalTitle" class="text-sm md:text-xl font-black text-white uppercase italic truncate">Audit Trail</h2>
+                    <p id="modalSub" class="text-[9px] md:text-[10px] text-blue-400 font-bold uppercase mt-1"></p>
+                </div>
+                <button onclick="closeModal()" class="text-slate-500 hover:text-white text-xl md:text-2xl p-2">✕</button>
+            </div>
+            <div class="p-2 md:p-8 overflow-auto bg-[#020617] table-container">
+                <table class="w-full text-left font-mono text-[10px] md:text-[11px] whitespace-nowrap">
+                    <thead id="modalHead" class="text-slate-500 uppercase border-b border-slate-800 sticky top-0 bg-slate-900"></thead>
+                    <tbody id="modalBody" class="divide-y divide-slate-800/40"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto">
+        <header class="bg-[#0f172a] p-6 md:p-10 rounded-[2rem] md:rounded-[4rem] border border-slate-800 mb-6 shadow-2xl">
+            <div class="flex flex-col gap-6 md:flex-row justify-between items-center">
+                <div class="text-center md:text-left">
+                    <h1 class="text-2xl md:text-3xl font-black text-white italic uppercase tracking-tighter">Forensic<span class="text-blue-500">Core</span> <span class="text-[10px] bg-blue-500/20 text-blue-400 px-3 py-1 rounded ml-2 uppercase">v81.0</span></h1>
+                    <p class="text-[9px] md:text-[10px] text-slate-500 font-bold mt-2 uppercase tracking-widest">Responsive UI | Serial-Linked | Multi-Tab Export</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+                    <input type="file" id="fIn" class="hidden" onchange="initFile(this)">
+                    <button onclick="document.getElementById('fIn').click()" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-4 md:px-8 md:py-5 rounded-2xl md:rounded-[2rem] font-black text-[10px] md:text-xs uppercase shadow-xl transition-all w-full">Import Statement</button>
+                    <button id="btnCleanData" onclick="exportCleanData()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-4 md:py-5 rounded-2xl md:rounded-[2rem] font-black text-[9px] md:text-[10px] uppercase border border-slate-700 w-full">Master Clean Data</button>
+                </div>
+            </div>
+
+            <div id="stepRow" class="hidden mt-8">
+                <p class="text-blue-400 text-[10px] font-black uppercase mb-3 text-center">Tap Header Row</p>
+                <div class="max-h-60 overflow-auto border border-slate-800 rounded-2xl table-container">
+                    <table class="w-full text-[10px] text-left whitespace-nowrap"><tbody id="rowPreview" class="divide-y divide-slate-800/50"></tbody></table>
+                </div>
+            </div>
+
+            <div id="stepMap" class="hidden mt-8 p-4 md:p-8 bg-blue-500/5 border border-blue-500/20 rounded-2xl md:rounded-[3rem]">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                    <div class="flex flex-col gap-1"><label class="text-[9px] uppercase font-black text-blue-400">Date</label><select id="selDate"></select></div>
+                    <div class="flex flex-col gap-1"><label class="text-[9px] uppercase font-black text-blue-400">Particulars</label><select id="selDesc"></select></div>
+                    <div class="flex flex-col gap-1"><label class="text-[9px] uppercase font-black text-blue-400">Withdrawals</label><select id="selDr"></select></div>
+                    <div class="flex flex-col gap-1"><label class="text-[9px] uppercase font-black text-blue-400">Deposits</label><select id="selCr"></select></div>
+                </div>
+                <button onclick="processData()" class="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white p-4 md:p-5 rounded-2xl md:rounded-[2rem] font-black text-[10px] md:text-xs uppercase shadow-xl">Process Analysis</button>
+            </div>
+
+            <nav id="navBar" class="hidden flex flex-wrap gap-4 md:gap-10 mt-8 justify-center md:justify-start">
+                <button onclick="switchTab('exec')" id="btnExec" class="text-[10px] md:text-[11px] font-black uppercase tracking-widest pb-2 tab-active">Executive Summary</button>
+                <button onclick="switchTab('recur')" id="btnRecur" class="text-[10px] md:text-[11px] font-black uppercase tracking-widest pb-2 text-slate-500">Recurring Audit</button>
+            </nav>
+        </header>
+
+        <div id="dashboardUI" class="hidden space-y-6 md:space-y-10">
+            <div id="tabExec" class="space-y-4">
+                <div class="flex flex-wrap gap-2 justify-end">
+                    <button onclick="exportExec('xlsx')" class="bg-emerald-600/10 text-emerald-400 border border-emerald-600/20 px-3 py-2 rounded-lg text-[9px] font-black uppercase">Excel + Drills</button>
+                    <button onclick="exportExec('pdf')" class="bg-rose-600/10 text-rose-400 border border-rose-600/20 px-3 py-2 rounded-lg text-[9px] font-black uppercase">PDF + Drills</button>
+                </div>
+                <div class="glass p-4 md:p-10 rounded-2xl md:rounded-[3rem] shadow-2xl overflow-x-auto table-container">
+                    <table class="w-full text-left text-xs md:text-sm whitespace-nowrap">
+                        <thead class="text-slate-500 border-b border-slate-800 text-[9px] md:text-[10px] uppercase font-black">
+                            <tr><th class="pb-4">S.No.</th><th class="pb-4">Entity</th><th class="pb-4 text-center">Tx</th><th class="pb-4 text-right">Debit</th><th class="pb-4 text-right">Credit</th></tr>
+                        </thead>
+                        <tbody id="execBody" class="divide-y divide-slate-800/20"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tabRecur" class="hidden space-y-4">
+                <div class="flex flex-wrap gap-2 justify-end">
+                    <button onclick="exportRecur('xlsx')" class="bg-emerald-600/10 text-emerald-400 border border-emerald-600/20 px-3 py-2 rounded-lg text-[9px] font-black uppercase">Excel + Drills</button>
+                    <button onclick="exportRecur('pdf')" class="bg-rose-600/10 text-rose-400 border border-rose-600/20 px-3 py-2 rounded-lg text-[9px] font-black uppercase">PDF + Drills</button>
+                </div>
+                <div class="glass p-4 md:p-10 rounded-2xl md:rounded-[3rem] shadow-2xl overflow-x-auto table-container">
+                    <table class="w-full text-left text-xs md:text-sm whitespace-nowrap">
+                        <thead class="text-slate-500 border-b border-slate-800 text-[9px] md:text-[10px] uppercase font-black">
+                            <tr><th class="pb-4">S.No.</th><th class="pb-4">Amount</th><th class="pb-4 text-center">Months</th><th class="pb-4">Entity</th></tr>
+                        </thead>
+                        <tbody id="recurBody" class="divide-y divide-slate-800/20"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* [FUNCTIONALITY UNTOUCHED AS PER REQUEST] */
+        let rawMaster = []; let hIdx = -1; let headers = [];
+        let auditTrail = []; let summaryData = []; let recurringData = [];
+
+        async function initFile(input) {
+            const file = input.files[0]; if (!file) return;
+            const data = await file.arrayBuffer();
+            const wb = XLSX.read(data, {type: 'array'});
+            rawMaster = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: ""});
+            document.getElementById('rowPreview').innerHTML = rawMaster.slice(0, 30).map((row, i) => `
+                <tr class="row-selectable" onclick="selHeader(${i})">
+                    <td class="p-3 text-slate-500 font-bold border-r border-slate-800/30">${i+1}</td>
+                    ${row.slice(0, 4).map(c => `<td class="p-3">${String(c).replace(/[^\x20-\x7E]/g, '')}</td>`).join('')}
+                </tr>
+            `).join('');
+            document.getElementById('stepRow').classList.remove('hidden');
+            window.scrollTo({top: document.getElementById('stepRow').offsetTop, behavior: 'smooth'});
+        }
+
+        function selHeader(idx) {
+            hIdx = idx;
+            headers = rawMaster[hIdx].map((h, i) => String(h || `COL_${i}`).replace(/[^\x20-\x7E]/g, '').trim().toUpperCase());
+            const selects = ['selDate', 'selDesc', 'selDr', 'selCr'];
+            const regexes = [/DATE/i, /DESC|PARTICULAR|REMARK/i, /WITHDRAW|DEBIT/i, /DEPOSIT|CREDIT/i];
+            selects.forEach((id, i) => {
+                const el = document.getElementById(id);
+                el.innerHTML = headers.map((h, j) => `<option value="${j}">${h}</option>`).join('');
+                let m = headers.findIndex(h => regexes[i].test(h));
+                if (m !== -1) el.value = m;
+            });
+            document.getElementById('stepMap').classList.remove('hidden');
+        }
+
+        function extractEntity(nar) {
+            let s = String(nar).toUpperCase();
+            if (s.includes("UPI") && s.includes("@")) {
+                let p = s.split("/");
+                let vpa = p.find(x => x.includes("@"));
+                if (vpa) return vpa.trim();
+            }
+            ['NEFT','IMPS','RTGS','FT','TRANSFER'].forEach(x => s = s.replace(new RegExp(`\\b${x}\\b`, 'g'), ' '));
+            const segs = s.split(/[\/\-\:\s\*]+/).filter(x => x.length > 3 && /^[A-Z]+$/.test(x) && !/BANK|REFUND|CASH/.test(x));
+            return segs.length >= 2 ? `${segs[0]} ${segs[1]}` : (segs[0] || "GENERAL TXN");
+        }
+
+        function processData() {
+            const m = { d: +selDate.value, p: +selDesc.value, dr: +selDr.value, cr: +selCr.value };
+            auditTrail = [];
+            rawMaster.slice(hIdx + 1).forEach(row => {
+                const dr = Math.abs(parseFloat(String(row[m.dr]||0).replace(/[^\d.-]/g,''))||0);
+                const cr = Math.abs(parseFloat(String(row[m.cr]||0).replace(/[^\d.-]/g,''))||0);
+                if (row[m.d] && (dr > 0 || cr > 0)) {
+                    auditTrail.push({ date: String(row[m.d]), desc: String(row[m.p]), ent: extractEntity(row[m.p]), dr, cr, raw: [...row] });
+                }
+            });
+
+            const groups = {};
+            auditTrail.forEach(t => {
+                if (!groups[t.ent]) groups[t.ent] = { ent: t.ent, dr: 0, cr: 0, tx: 0, items: [] };
+                groups[t.ent].dr += t.dr; groups[t.ent].cr += t.cr; groups[t.ent].tx++; groups[t.ent].items.push(t.raw);
+            });
+            summaryData = Object.values(groups).filter(g => g.tx > 1).sort((a,b) => b.tx - a.tx).map((g, i) => ({ ...g, sno: i + 1 }));
+
+            const rMap = {};
+            auditTrail.forEach(t => {
+                const val = t.dr > 0 ? t.dr : t.cr; if(val < 10) return;
+                const k = val.toFixed(2);
+                const mo = t.date.substring(3, 10);
+                if(!rMap[k]) rMap[k] = { amt: val, txs: [], mos: new Set() };
+                rMap[k].txs.push(t); rMap[k].mos.add(mo);
+            });
+            recurringData = Object.values(rMap).filter(r => r.mos.size > 1).map((r, i) => ({ ...r, span: r.mos.size, ent: r.txs[0].ent, sno: i + 1 })).sort((a,b) => b.span - a.span);
+            
+            renderUI();
+        }
+
+        function renderUI() {
+            document.getElementById('stepRow').classList.add('hidden');
+            document.getElementById('stepMap').classList.add('hidden');
+            document.getElementById('navBar').classList.remove('hidden');
+            document.getElementById('dashboardUI').classList.remove('hidden');
+            document.getElementById('btnCleanData').classList.remove('hidden');
+            
+            document.getElementById('execBody').innerHTML = summaryData.map(v => `
+                <tr onclick="openDrill(${v.sno}, 'exec')" class="cursor-pointer hover:bg-blue-500/10">
+                    <td class="py-4 font-bold text-slate-500">${v.sno}</td>
+                    <td class="py-4 font-bold uppercase truncate max-w-[120px] md:max-w-none">${v.ent}</td>
+                    <td class="text-center font-black">${v.tx}</td>
+                    <td class="text-right text-rose-400">-${v.dr.toLocaleString()}</td>
+                    <td class="text-right text-emerald-400">+${v.cr.toLocaleString()}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('recurBody').innerHTML = recurringData.map(v => `
+                <tr onclick="openDrill(${v.sno}, 'recur')" class="cursor-pointer hover:bg-violet-500/10">
+                    <td class="py-4 font-bold text-slate-500">${v.sno}</td>
+                    <td class="py-4 font-black text-violet-400">₹${v.amt.toLocaleString()}</td>
+                    <td class="text-center">${v.span} Mo.</td>
+                    <td class="truncate max-w-[100px] md:max-w-none">${v.ent}</td>
+                </tr>
+            `).join('');
+        }
+
+        function openDrill(sno, type) {
+            const v = (type === 'exec') ? summaryData.find(x => x.sno === sno) : recurringData.find(x => x.sno === sno);
+            const items = (type === 'exec') ? v.items : v.txs.map(t => t.raw);
+            const title = (type === 'exec') ? v.ent : `Amt: ₹${v.amt}`;
+            
+            document.getElementById('modalTitle').innerText = `[S.No ${sno}] ${title}`;
+            document.getElementById('modalSub').innerText = `${items.length} Linked Transactions`;
+            document.getElementById('modalHead').innerHTML = `<tr>${headers.map(h => `<th class="pb-4 px-2">${h}</th>`).join('')}</tr>`;
+            document.getElementById('modalBody').innerHTML = items.map(r => `<tr>${r.map(c => `<td class="py-3 px-2 border-b border-slate-800/10">${c}</td>`).join('')}</tr>`).join('');
+            document.getElementById('drillModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('drillModal').classList.add('hidden'); }
+        function switchTab(t) {
+            document.getElementById('tabExec').classList.toggle('hidden', t !== 'exec');
+            document.getElementById('tabRecur').classList.toggle('hidden', t !== 'recur');
+            document.getElementById('btnExec').className = `text-[10px] md:text-[11px] font-black uppercase tracking-widest pb-2 ${t==='exec'?'tab-active':'text-slate-500'}`;
+            document.getElementById('btnRecur').className = `text-[10px] md:text-[11px] font-black uppercase tracking-widest pb-2 ${t==='recur'?'tab-active':'text-slate-500'}`;
+        }
+
+        /* EXPORT FUNCTIONS (STABLE) */
+        function exportExec(type) {
+            if(type === 'xlsx') {
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData.map(s=>({"S.No":s.sno, Entity:s.ent, Tx:s.tx, Dr:s.dr, Cr:s.cr}))), "SUMMARY");
+                summaryData.forEach(s => { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...s.items]), `SNo_${s.sno}`); });
+                XLSX.writeFile(wb, "Executive_Linked_Audit.xlsx");
+            } else {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('l', 'mm', 'a4');
+                doc.text("EXECUTIVE SUMMARY", 14, 15);
+                doc.autoTable({ startY: 20, head: [['S.No','Entity','Tx','Dr','Cr']], body: summaryData.map(s=>[s.sno, s.ent, s.tx, s.dr, s.cr]) });
+                summaryData.forEach(s => { doc.addPage(); doc.text(`[S.No ${s.sno}] ENTITY: ${s.ent}`, 14, 15); doc.autoTable({ startY: 20, head: [headers], body: s.items, styles: {fontSize: 7} }); });
+                doc.save("Executive_Linked_Report.pdf");
+            }
+        }
+
+        function exportRecur(type) {
+            if(type === 'xlsx') {
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(recurringData.map(r=>({"S.No":r.sno, Amount:r.amt, Months:r.span, Entity:r.ent}))), "RECURRING");
+                recurringData.forEach(r => { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...r.txs.map(t=>t.raw)]), `SNo_${r.sno}`); });
+                XLSX.writeFile(wb, "Recurring_Linked_Audit.xlsx");
+            } else {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('l', 'mm', 'a4');
+                doc.text("RECURRING AUDIT", 14, 15);
+                doc.autoTable({ startY: 20, head: [['S.No','Amount','Months','Entity']], body: recurringData.map(r=>[r.sno, r.amt, r.span, r.ent]) });
+                recurringData.forEach(r => { doc.addPage(); doc.text(`[S.No ${r.sno}] PATTERN: ₹${r.amt}`, 14, 15); doc.autoTable({ startY: 20, head: [headers], body: r.txs.map(t=>t.raw), styles: {fontSize: 7} }); });
+                doc.save("Recurring_Linked_Report.pdf");
+            }
+        }
+
+        function exportCleanData() {
+            const wb = XLSX.utils.book_new();
+            const clean = auditTrail.map(t => {
+                let obj = { "System_Category": t.ent };
+                headers.forEach((h, i) => obj[h] = t.raw[i]);
+                return obj;
+            });
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean), "Master_Data");
+            XLSX.writeFile(wb, "Master_Cleaned_Transactions.xlsx");
+        }
+    </script>
+</body>
+</html>
